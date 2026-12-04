@@ -3,17 +3,39 @@
 function partyGrid(n) { if (n <= 1) return [1, 1]; if (n === 2) return [2, 1]; if (n === 3) return [3, 1]; if (n === 4) return [2, 2]; if (n <= 6) return [3, 2]; if (n <= 8) return [4, 2]; return [4, Math.ceil(n / 4)]; }
 function hpClass(hp, mx) { if (hp === null || !mx) return ''; const p = hp / mx; return hp === 0 ? 'zero' : p <= .25 ? 'low' : p <= .5 ? 'mid' : ''; }
 function condLabel(p, c) { return c === 'Exhaustion' && int0(p.exhaustion) ? `Exhaustion ${int0(p.exhaustion)} (−${2 * int0(p.exhaustion)} d20)` : c; }
+/* Pregenerated heroes shipped with a campaign (campaign.pregens: party records). */
+function campaignPregens() { const c = Store.campaign(); return c && Array.isArray(c.pregens) ? c.pregens.filter(p => p && typeof p === 'object' && p.name) : []; }
+function pregenToPC(p) {
+  const weapons = (Array.isArray(p.weapons) ? p.weapons : []).map(w => { const base = (w && w.ref && Rules.weaponFromRef(w.ref)) || Rules.blankWeapon(); return Object.assign(base, w || {}, { iid: uid('w') }); });
+  return normalizePC(Object.assign(deepClone(p), { id: uid('pc'), weapons }));
+}
+function loadPregens() {
+  const list = campaignPregens(); const have = new Set(Store.state.party.map(p => String(p.name).toLowerCase()));
+  const m = openModal({ title: '🎁 Load pregenerated heroes', wide: true, html: `<p>Tick one hero per player. With 4 players, use heroes 1–4; add the next hero for each extra player. Heroes already in the party are skipped.</p>
+    <div class="btnrow"><label>Players at the table <select id="pgN">${list.map((_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(4, list.length) ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label></div>
+    <div class="pg-list">${list.map((p, i) => `<label class="pg-row" style="display:block;margin:4px 0"><input type="checkbox" data-pg="${i}" ${i < 4 ? 'checked' : ''} ${have.has(String(p.name).toLowerCase()) ? 'disabled' : ''}> <b>${esc(p.name)}</b> — ${esc(p.species || '')} ${esc(p.cls || '')} · AC ${esc(p.ac)} · HP ${esc(p.maxHp)}${have.has(String(p.name).toLowerCase()) ? ' <i>(already in the party)</i>' : ''}</label>`).join('')}</div>
+    <div class="btnrow"><button class="primary" data-ok>Add selected heroes</button><button data-cancel>Cancel</button></div>` });
+  $('#pgN', m.body).onchange = e => { const n = Number(e.target.value); $$('[data-pg]', m.body).forEach(cb => { cb.checked = Number(cb.dataset.pg) < n; }); };
+  $('[data-cancel]', m.body).onclick = () => m.close();
+  $('[data-ok]', m.body).onclick = () => {
+    const picked = $$('[data-pg]', m.body).filter(cb => cb.checked && !cb.disabled).map(cb => list[Number(cb.dataset.pg)]);
+    if (!picked.length) { toast('No heroes selected', 'warn'); return; }
+    Store.mutate(s => { picked.forEach(p => s.party.push(pregenToPC(p))); }, 'party-pregens');
+    m.close(); renderView(); toast('Added ' + picked.length + ' hero' + (picked.length === 1 ? '' : 'es') + ': ' + picked.map(p => p.name).join(', '), 'good', 4500);
+  };
+}
 VIEWS['combat/party'] = {
   title: 'Party', render(el) {
     const st = Store.state; const P = st.party; const [cols, rows] = partyGrid(P.length);
     el.innerHTML = `<div class="party-wrap">
       <div class="toolbar">${scratchBanner(true)}<h2 class="deco">Party <small>${P.length} character${P.length === 1 ? '' : 's'}</small></h2>
-        <button class="primary" data-add>＋ Add character</button><button data-addinit>⏳ Add party to Initiative</button><button data-export>⬇ Party backup</button><button data-import>⬆ Restore party backup</button><input type="file" id="partyFile" accept=".json,application/json" hidden></div>
+        <button class="primary" data-add>＋ Add character</button>${campaignPregens().length ? '<button data-pregens>🎁 Load pregenerated heroes</button>' : ''}<button data-addinit>⏳ Add party to Initiative</button><button data-export>⬇ Party backup</button><button data-import>⬆ Restore party backup</button><input type="file" id="partyFile" accept=".json,application/json" hidden></div>
       ${P.length ? `<div class="party-grid" style="--cols:${cols};--rows:${rows}" data-count="${P.length}">${P.map(p => partyCardHTML(p, st)).join('')}</div>` : `<div class="parch pad empty"><h3>No characters yet</h3><p>Add each player's character. You only need what you'd glance at during play: name, AC, HP, passive Perception and their weapons.</p><button class="primary" data-add>＋ Add the first character</button></div>`}
     </div>`;
     bindScratch(el);
     $$('[data-add]', el).forEach(b => b.onclick = () => editCharacter(null));
     $('[data-addinit]', el).onclick = () => Combat.addParty();
+    const pg = $('[data-pregens]', el); if (pg) pg.onclick = loadPregens;
     $('[data-export]', el).onclick = () => { download('dm-atlas-party-' + slug(Store.campaign() ? Store.campaign().shortTitle || Store.campaign().title : 'party') + '-' + dateStamp() + '.json', JSON.stringify({ app: 'DM Atlas', format: 'dm-atlas-party-backup', version: 1, exportedAt: new Date().toISOString(), party: Store.fresh().party }, null, 2)); toast('Party backup downloaded'); };
     $('[data-import]', el).onclick = () => $('#partyFile').click();
     $('#partyFile').onchange = async e => {

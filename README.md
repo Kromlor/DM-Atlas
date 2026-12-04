@@ -23,7 +23,9 @@ DM Atlas starts with **No campaign selected**. Pick a campaign on the Campaigns 
   - The 5-adventure solo gamebook reader (37 entries, from `solo-entry-adventures.md`).
   - Progress saved under the old id `vesperine-velvet-marches` moves to the new id automatically.
 
-All three campaigns are built into `index.html`, and their campaign JSON files can be re-imported.
+- **The Stolen Midwinter Star** — `campaigns/the-stolen-midwinter-star.dmatlas.json`. A 2½-hour Christmas one-shot for 4–10 players at level 3 (Wildcat Gaming Guild, Dec 2026). It has 7 scenes, and each fight has one **Add to Initiative Tracker** button per table size (4 / 5–6 / 7–8 / 9–10). There are 8 custom stat blocks; the other creatures are SRD 5.2.1 ones renamed through `srdRefs`. The 10 pregenerated heroes load from **Party → 🎁 Load pregenerated heroes**, with weapons already set up for guided attacks. The player handbook has the setting, the rules and all 10 hero sheets. The print pack in `campaigns/the-stolen-midwinter-star/` (HTML + PDF) holds the hero character sheets (one page each), the battle maps (an overview plus 1-inch tiles) and the full DM module.
+
+All four campaigns are built into `index.html`, and their campaign JSON files can be re-imported.
 
 ## Visibility: player-safe / hidden until revealed / DM-only
 Every export record (or field) is `player`, `gated` or `dm_only`. The importer precomputes a player-safe projection, and the player window reads **only** that projection plus whatever you have revealed.
@@ -80,3 +82,9 @@ Run `python3 tools/import_aurelion.py`, then `python3 tools/build.py`.
 The importer reads `campaigns/aurelion-the-door-beneath-the-castle/source.json`; art is under `art/aurelion-the-door-beneath-the-castle/`. Keep that folder beside `index.html` for offline images. Other campaigns and their saves are not replaced. Use the original PDFs at 100% / Actual Size for precise physical map/token printing; these images are optimized for screen use.
 
 Aurelion's additional DOM checks run with `node test/aurelion_dom.mjs` after installing `happy-dom`, or set `HAPPY_DOM_MODULE` to its module path. They cover all three campaign entries, preservation of existing saves, 47 scene views, 149 image paths, corrected Crawler attacks, campaign export data, and player reveal restrictions. These are DOM checks, not a visual browser-layout test.
+
+## Rebuilding The Stolen Midwinter Star
+
+Run `python3 tools/build_midwinter.py`, then `python3 tools/build.py`. For the print pack, run `python3 tools/build_midwinter_print.py --pdf`; it needs Playwright and Chrome. Every output comes from the data in `tools/build_midwinter.py`, so the app, the sheets and the PDFs always match.
+
+A campaign can include a `pregens` list (party records in the same shape as a party backup). When it does, the Party view shows **🎁 Load pregenerated heroes**.
